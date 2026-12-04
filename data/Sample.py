@@ -138,6 +138,12 @@ class TumorSample:
         """ Accepted input types abs; txt; sqlite3 .db;
             auto tab if .txt, .tsv or .tab ; abs if .Rdata; sqlite if .db """
 
+        if input_type == 'post-clustering' and (
+                filen is None or
+                (isinstance(filen, str) and not filen.strip()) or
+                (isinstance(filen, (float, np.floating)) and np.isnan(filen))):
+            return []
+
         # autodetect file type
         if input_type == 'auto':
             input_type = self._auto_file_type(filen)

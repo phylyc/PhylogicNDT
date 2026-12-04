@@ -330,12 +330,18 @@ class TimingEngine(object):
                     test = getattr(match, 'clonality_ccf', None)
                     ccf_tests.append(ccf_hats[-1] if test is None else float(test))
                 ccf_idx = np.clip(np.round(np.array(ccf_hats) * 100).astype(int), 0, 100)
-                clonal_concordance = np.prod(cluster_ccfs[1][sample_idx, ccf_idx])
-                is_clonal = True
-                for c in cluster_ccfs:
-                    if np.prod(cluster_ccfs[c][sample_idx, ccf_idx]) > clonal_concordance:
-                        is_clonal = False
-                        break
+                if 1 in cluster_ccfs:
+                    clonal_concordance = np.prod(cluster_ccfs[1][sample_idx, ccf_idx])
+                    is_clonal = True
+                    for c in cluster_ccfs:
+                        if np.prod(cluster_ccfs[c][sample_idx, ccf_idx]) > clonal_concordance:
+                            is_clonal = False
+                            break
+                else:
+                    lowest = int(np.argmin(ccf_tests))
+                    called = self._clonality(ccf_tests[lowest], ccf_sds[lowest])
+                    is_clonal = called is True
+                    eve.clonality_ambiguous = called is None
                 if self.options.continuous_cn or etype.startswith('Chrom_'):
                     # CCF from copy number decides. Mutation clusters are too narrow to judge a CCF of 0.9 against 1.
                     lowest = int(np.argmin(ccf_tests))

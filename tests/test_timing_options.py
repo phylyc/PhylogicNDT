@@ -922,8 +922,11 @@ class Reader(TimingCase):
 
 
 class CommandLine(TimingCase):
-    def run_cli(self, rows, sex, *flags, focal=None, extra=None, muts=()):
+    def run_cli(self, rows, sex, *flags, focal=None, extra=None, muts=(), no_maf=False):
         maf_path, seg_path = self.write_inputs('S1', rows, muts)
+        if no_maf:
+            os.remove(maf_path)
+            maf_path = ''
         sif = os.path.join(self.tmp, 'input.sif')
         table = {'sample_id': ['S1'], 'maf_fn': [maf_path], 'seg_fn': [seg_path], 'purity': [PURITY], 'timepoint': [0], 'tmb': [1]}
         if sex is not None:
@@ -952,6 +955,20 @@ class CommandLine(TimingCase):
         self.assertEqual(table.loc['loss_Y', 'timing_status'], 'subclonal')
         self.assertAlmostEqual(float(table.loc['loss_17p', 'ccf_hat']), .4)
         self.assertNotIn('loss_Xp', table.index)
+
+    def test_timing_without_mutation_input(self):
+        rows = [r for r in whole_genome(self.genome, male=False) if r[0] != '17']
+        size = self.genome.CHROM_DICT['17']
+        rows += [seg_row('17', 1000, 22000000, 0, 1, q1=.6), seg_row('17', 25000000, size - 1000, 1, 1)]
+        done = self.run_cli(rows, 'XX', no_maf=True)
+        self.assertEqual(done.returncode, 0, done.stderr[-800:])
+        self.assertIn('loss_17p', self.table()['Event Name'].values)
+
+        done = self.run_cli(rows, 'XX', '--sex_aware', '--continuous_cn', '--clonal_unresolved', no_maf=True)
+        self.assertEqual(done.returncode, 0, done.stderr[-800:])
+        table = self.table().set_index('Event Name')
+        self.assertEqual(table.loc['loss_17p', 'timing_status'], 'subclonal')
+        self.assertAlmostEqual(float(table.loc['loss_17p', 'ccf_hat']), .4)
 
     def test_homdel_flags_reach_the_call(self):
         rows = [r for r in whole_genome(self.genome, male=False) if r[0] != '9']
